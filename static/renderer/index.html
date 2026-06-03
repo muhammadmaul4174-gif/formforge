@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FormForge — Form</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        :root{--bg:#0a0a0a;--fg:#e4e4e7;--muted:#71717a;--accent:#8b5cf6;--surface:#18181b;--border:#27272a;--green:#4ade80;--red:#ef4444}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--fg);min-height:100vh;display:flex;justify-content:center;padding:2rem}
+        .form-container{width:100%;max-width:640px}
+        .form-header{margin-bottom:2rem}
+        .form-header h1{font-size:2rem;font-weight:700;margin-bottom:0.5rem}
+        .form-header p{color:var(--muted);font-size:1rem}
+        .field-group{margin-bottom:1.5rem}
+        .field-label{font-weight:600;font-size:0.95rem;margin-bottom:0.4rem}
+        .field-required{color:var(--red)}
+        .field-help{font-size:0.8rem;color:var(--muted);margin-top:0.3rem}
+        .field-error{font-size:0.8rem;color:var(--red);margin-top:0.3rem}
+        input[type="text"],input[type="email"],input[type="number"],input[type="tel"],input[type="url"],input[type="date"],input[type="time"],textarea,select{
+            width:100%;padding:0.75rem 1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--fg);font-size:1rem;transition:border-color 0.2s;outline:none}
+        input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+        textarea{resize:vertical;min-height:100px;font-family:inherit}
+        select{cursor:pointer}
+        .radio-group,.checkbox-group{display:flex;flex-direction:column;gap:0.5rem}
+        .radio-option,.checkbox-option{display:flex;align-items:center;gap:0.75rem;padding:0.75rem 1rem;border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:all 0.2s}
+        .radio-option:hover,.checkbox-option:hover{border-color:var(--accent)}
+        .radio-option.selected,.checkbox-option.selected{border-color:var(--accent);background:rgba(139,92,246,0.05)}
+        .radio-option input,.checkbox-option input{accent-color:var(--accent);width:18px;height:18px}
+        .rating{display:flex;gap:0.5rem}
+        .rating-star{font-size:2rem;cursor:pointer;color:var(--border);transition:color 0.15s}
+        .rating-star.active{color:#fbbf24}
+        .rating-star:hover{color:#fbbf24}
+        .scale{display:flex;gap:0.25rem;align-items:center;justify-content:space-between}
+        .scale-btn{width:40px;height:40px;border-radius:50%;border:2px solid var(--border);background:transparent;color:var(--fg);font-size:0.9rem;cursor:pointer;transition:all 0.2s}
+        .scale-btn:hover,.scale-btn.selected{border-color:var(--accent);background:var(--accent);color:#fff}
+        .file-upload{border:2px dashed var(--border);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:all 0.2s}
+        .file-upload:hover{border-color:var(--accent)}
+        .file-upload .icon{font-size:2rem;margin-bottom:0.5rem}
+        .file-upload .text{color:var(--muted);font-size:0.9rem}
+        .divider{border:none;border-top:1px solid var(--border);margin:1.5rem 0}
+        .heading-field h2{font-size:1.3rem;font-weight:700}
+        .paragraph-field p{color:var(--muted);font-size:0.95rem;line-height:1.6}
+        .page-break{border-top:2px dashed var(--accent);margin:2rem 0;padding-top:1rem;text-align:center}
+        .page-break span{background:var(--bg);padding:0 1rem;color:var(--accent);font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em}
+        .submit-btn{width:100%;padding:1rem;background:var(--accent);color:#fff;border:none;border-radius:12px;font-size:1.1rem;font-weight:700;cursor:pointer;transition:all 0.2s;margin-top:1rem}
+        .submit-btn:hover{opacity:0.9;transform:translateY(-1px)}
+        .submit-btn:disabled{opacity:0.5;cursor:not-allowed}
+        .success{text-align:center;padding:3rem}
+        .success h2{font-size:1.5rem;margin-bottom:1rem;color:var(--green)}
+        .success p{color:var(--muted)}
+        .multi-step .step{display:none}.multi-step .step.active{display:block}
+        .step-nav{display:flex;justify-content:space-between;margin-top:1.5rem}
+        .step-btn{padding:0.75rem 2rem;border-radius:10px;font-weight:600;cursor:pointer;border:none;transition:all 0.2s}
+        .step-btn.prev{background:var(--surface);color:var(--fg);border:1px solid var(--border)}
+        .step-btn.next{background:var(--accent);color:#fff}
+        .progress{height:4px;background:var(--border);border-radius:2px;margin-bottom:2rem;overflow:hidden}
+        .progress-bar{height:100%;background:var(--accent);transition:width 0.3s}
+    </style>
+</head>
+<body>
+    <div class="form-container">
+        <div id="loading" style="text-align:center;padding:3rem;color:var(--muted)">Loading form...</div>
+        <div id="formContent" style="display:none"></div>
+        <div id="success" style="display:none" class="success">
+            <h2>Response Submitted!</h2>
+            <p>Thank you for your submission.</p>
+        </div>
+    </div>
+
+    <script>
+        const FORM_ID = window.location.pathname.split('/').pop();
+        const API = '/api';
+        let form = null;
+        let responses = {};
+        let currentPage = 0;
+        let pages = [];
+
+        async function loadForm() {
+            const res = await fetch(`${API}/forms/${FORM_ID}`);
+            const data = await res.json();
+            if (!data.ok) {
+                document.getElementById('loading').innerHTML = '<h2>Form not found</h2><p>This form may have been removed or is not published.</p>';
+                return;
+            }
+            form = data.form;
+            document.title = form.title || 'FormForge Form';
+            buildPages();
+            renderForm();
+        }
+
+        function buildPages() {
+            pages = [[]];
+            for (const field of form.fields) {
+                if (field.type === 'page_break') {
+                    pages.push([]);
+                } else {
+                    pages[pages.length - 1].push(field);
+                }
+            }
+            // Remove empty pages
+            pages = pages.filter(p => p.length > 0);
+            if (!pages.length) pages = [[]];
+        }
+
+        function renderForm() {
+            const hasPages = pages.length > 1;
+            let html = `<div class="form-header"><h1>${form.title||'Form'}</h1>${form.description?`<p>${form.description}</p>`:''}</div>`;
+
+            if (hasPages) {
+                html += `<div class="progress"><div class="progress-bar" style="width:${((currentPage+1)/pages.length)*100}%"></div></div>`;
+                html += `<div class="multi-step">`;
+                pages.forEach((page, pi) => {
+                    html += `<div class="step ${pi===currentPage?'active':''}">`;
+                    page.forEach(f => html += renderField(f));
+                    html += '</div>';
+                });
+                html += '</div>';
+                html += `<div class="step-nav">
+                    ${currentPage>0?'<button class="step-btn prev" onclick="prevStep()">← Previous</button>':'<div></div>'}
+                    ${currentPage<pages.length-1?'<button class="step-btn next" onclick="nextStep()">Next →</button>':'<button class="submit-btn" onclick="submitForm()" style="width:auto">Submit</button>'}
+                </div>`;
+            } else {
+                pages[0].forEach(f => html += renderField(f));
+                html += '<button class="submit-btn" onclick="submitForm()">Submit</button>';
+            }
+
+            document.getElementById('formContent').innerHTML = html;
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('formContent').style.display = 'block';
+        }
+
+        function renderField(field) {
+            const req = field.required ? '<span class="field-required"> *</span>' : '';
+            const help = field.placeholder && !['text','textarea','email','number','phone','url'].includes(field.type) ? `<div class="field-help">${field.placeholder}</div>` : '';
+
+            if (field.type === 'heading') return `<div class="heading-field field-group"><h2>${field.label}</h2></div>`;
+            if (field.type === 'paragraph') return `<div class="paragraph-field field-group"><p>${field.placeholder||field.label}</p></div>`;
+            if (field.type === 'divider') return '<hr class="divider">';
+
+            let input = '';
+
+            if (['text','email','number','url'].includes(field.type)) {
+                const t = field.type==='number'?'number':field.type==='email'?'email':field.type==='url'?'url':'text';
+                input = `<input type="${t}" id="${field.id}" placeholder="${field.placeholder||''}" oninput="responses['${field.id}']=this.value">`;
+            } else if (field.type === 'phone') {
+                input = `<input type="tel" id="${field.id}" placeholder="${field.placeholder||''}" oninput="responses['${field.id}']=this.value">`;
+            } else if (field.type === 'textarea') {
+                input = `<textarea id="${field.id}" placeholder="${field.placeholder||''}" oninput="responses['${field.id}']=this.value"></textarea>`;
+            } else if (field.type === 'date') {
+                input = `<input type="date" id="${field.id}" onchange="responses['${field.id}']=this.value">`;
+            } else if (field.type === 'time') {
+                input = `<input type="time" id="${field.id}" onchange="responses['${field.id}']=this.value">`;
+            } else if (field.type === 'select') {
+                input = `<select id="${field.id}" onchange="responses['${field.id}']=this.value"><option value="">Select...</option>${(field.options||[]).map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select>`;
+            } else if (field.type === 'radio') {
+                input = `<div class="radio-group">${(field.options||[]).map(o=>`<label class="radio-option" onclick="selectRadio('${field.id}','${o.value}',this)"><input type="radio" name="${field.id}" value="${o.value}"> ${o.label}</label>`).join('')}</div>`;
+            } else if (field.type === 'checkbox') {
+                input = `<div class="checkbox-group">${(field.options||[]).map(o=>`<label class="checkbox-option" onclick="toggleCheckbox('${field.id}','${o.value}',this)"><input type="checkbox" value="${o.value}"> ${o.label}</label>`).join('')}</div>`;
+            } else if (field.type === 'rating') {
+                const max = field.validation?.max || 5;
+                input = `<div class="rating">${Array.from({length:max},(_,i)=>`<span class="rating-star" onclick="setRating('${field.id}',${i+1},this)">★</span>`).join('')}</div>`;
+            } else if (field.type === 'scale') {
+                input = `<div class="scale">${Array.from({length:10},(_,i)=>`<button class="scale-btn" onclick="setScale('${field.id}',${i+1},this)">${i+1}</button>`).join('')}</div>`;
+            } else if (field.type === 'file') {
+                input = `<div class="file-upload" onclick="document.getElementById('file_${field.id}').click()"><div class="icon">📎</div><div class="text">Click to upload</div><input type="file" id="file_${field.id}" style="display:none" onchange="responses['${field.id}']=this.files[0]?.name||''"></div>`;
+            }
+
+            return `<div class="field-group" id="group_${field.id}"><div class="field-label">${field.label}${req}</div>${input}${help}<div class="field-error" id="error_${field.id}"></div></div>`;
+        }
+
+        function selectRadio(fieldId, value, el) {
+            responses[fieldId] = value;
+            el.parentElement.querySelectorAll('.radio-option').forEach(o => o.classList.remove('selected'));
+            el.classList.add('selected');
+        }
+
+        function toggleCheckbox(fieldId, value, el) {
+            if (!responses[fieldId]) responses[fieldId] = [];
+            const idx = responses[fieldId].indexOf(value);
+            if (idx >= 0) { responses[fieldId].splice(idx, 1); el.classList.remove('selected'); }
+            else { responses[fieldId].push(value); el.classList.add('selected'); }
+        }
+
+        function setRating(fieldId, value, el) {
+            responses[fieldId] = value;
+            el.parentElement.querySelectorAll('.rating-star').forEach((s, i) => {
+                s.classList.toggle('active', i < value);
+            });
+        }
+
+        function setScale(fieldId, value, el) {
+            responses[fieldId] = value;
+            el.parentElement.querySelectorAll('.scale-btn').forEach((b, i) => {
+                b.classList.toggle('selected', i < value);
+            });
+        }
+
+        function nextStep() {
+            if (currentPage < pages.length - 1) {
+                currentPage++;
+                renderForm();
+                window.scrollTo(0, 0);
+            }
+        }
+
+        function prevStep() {
+            if (currentPage > 0) {
+                currentPage--;
+                renderForm();
+                window.scrollTo(0, 0);
+            }
+        }
+
+        async function submitForm() {
+            const res = await fetch(`${API}/forms/${FORM_ID}/submit`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(responses)
+            });
+            const data = await res.json();
+            if (data.ok) {
+                document.getElementById('formContent').style.display = 'none';
+                document.getElementById('success').style.display = 'block';
+            } else if (data.errors) {
+                // Show errors
+                document.querySelectorAll('.field-error').forEach(el => el.textContent = '');
+                data.errors.forEach(err => {
+                    const el = document.getElementById('error_' + err.field_id);
+                    if (el) el.textContent = err.message;
+                });
+            }
+        }
+
+        loadForm();
+    </script>
+</body>
+</html>

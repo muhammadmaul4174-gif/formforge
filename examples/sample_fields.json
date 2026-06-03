@@ -1,0 +1,15 @@
+[
+    {"type": "heading", "label": "Contact Information"},
+    {"type": "text", "label": "Full Name", "placeholder": "John Doe", "required": true},
+    {"type": "email", "label": "Email Address", "placeholder": "john@example.com", "required": true},
+    {"type": "phone", "label": "Phone Number", "placeholder": "+1 234 567 8900"},
+    {"type": "divider"},
+    {"type": "textarea", "label": "Message", "placeholder": "Tell us what you need...", "required": true},
+    {"type": "select", "label": "How did you hear about us?", "options": [
+        {"label": "Google", "value": "google"},
+        {"label": "Social Media", "value": "social"},
+        {"label": "Friend", "value": "friend"},
+        {"label": "Other", "value": "other"}
+    ]},
+    {"type": "rating", "label": "How excited are you?", "validation": {"max": 5}}
+]
